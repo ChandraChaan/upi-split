@@ -9,6 +9,7 @@ import 'package:kirana_core/kirana_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'app_version.dart';
 import 'firebase_options.dart';
 import 'strings.dart';
 
@@ -18,10 +19,11 @@ Widget buildShop(SharedPreferences prefs, VoidCallback onExit) =>
     KiranaRoot(prefs: prefs, onExit: onExit);
 
 class _ShopServices {
-  const _ShopServices(this.session, this.sync);
+  const _ShopServices(this.session, this.sync, this.version);
 
   final SessionController session;
   final SyncMonitor sync;
+  final AppVersion version;
 }
 
 /// Started once and kept, so queued sales keep syncing after the user goes
@@ -36,6 +38,7 @@ Future<_ShopServices> _start(
   await initializeDateFormatting();
   await initKiranaFirebase(options);
   await _chooseFirstLanguage(prefs);
+  final version = await loadAppVersion();
 
   final db = FirebaseFirestore.instance;
   final sync = SyncMonitor(db);
@@ -45,7 +48,7 @@ Future<_ShopServices> _start(
     prefs: prefs,
     sync: sync,
   );
-  return _ShopServices(session, sync);
+  return _ShopServices(session, sync, version);
 }
 
 /// The session defaults to Telugu, and the sign-in screen has no language
@@ -96,6 +99,7 @@ class _KiranaRootState extends State<KiranaRoot> {
             session: services.session,
             sync: services.sync,
             onExit: widget.onExit,
+            version: services.version,
           );
         }
         if (snapshot.hasError) {

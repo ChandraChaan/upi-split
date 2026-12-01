@@ -1,0 +1,9 @@
+{
+  "name": "upi-split-admin-tools",
+  "private": true,
+  "type": "module",
+  "description": "Owner-only scripts for UPI Split's Shop. See docs/ADMIN.md.",
+  "dependencies": {
+    "firebase-admin": "^14.5.0"
+  }
+}

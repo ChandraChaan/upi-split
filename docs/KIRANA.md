@@ -10,6 +10,7 @@ internet and syncs by itself when the connection returns.
 | Web admin | `apps/admin` | Owners and managers, across all stores |
 | Shared logic | `packages/kirana_core` | Both apps |
 | Security rules | `firestore.rules` | The only server-side protection |
+| Owner console | `lib/kirana/owner`, hidden in the app's settings | The app's developer only. See [ADMIN.md](ADMIN.md) |
 | Rule tests and demo data | `firebase_tests` | Development |
 
 It needs Firebase Auth, Firestore and Hosting only. There are no Cloud Functions,

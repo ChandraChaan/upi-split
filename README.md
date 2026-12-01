@@ -40,7 +40,7 @@ Bill splitting:
 - Payment details travel in the link's `#fragment`, which browsers never send to a server, so even the page host can't see who paid whom.
 - The payment itself happens entirely in your friend's UPI app. UPI Split never touches money.
 
-Shop is different: it needs an account, and it stores your shop's data, including customers' names, phone numbers and dues, in Firebase. Nothing connects to Firebase unless you open Shop.
+Shop is different: it needs an account, and it stores your shop's data, including customers' names, phone numbers and dues, in Firebase. Nothing connects to Firebase unless you open Shop. Once a day it also notes that your account opened Shop, with the app version and language, and you can send feedback from its settings.
 
 ## Good to know
 
@@ -92,6 +92,7 @@ flutter run                  # Android, with Shop
 | `apps/admin/` | The web admin |
 | `apps/shop_web/` | Shop as a web app, for iPhones |
 | `firestore.rules`, `firebase_tests/` | Shop's security rules and their tests |
+| `lib/kirana/owner/`, `tools/admin/` | The developer's hidden owner console and the script that grants access to it ([docs/ADMIN.md](docs/ADMIN.md)) |
 
 ### Testing the UPI hand-off on Android
 

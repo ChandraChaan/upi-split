@@ -8,10 +8,12 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:kirana_core/kirana_core.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:upi_split/kirana/app.dart';
+import 'package:upi_split/kirana/app_version.dart';
 import 'package:upi_split/kirana/screens/shell.dart';
 import 'package:upi_split/kirana/strings.dart';
 
 const businessPath = 'businesses/b1';
+const testVersion = '1.2.0+4';
 const storePath = 'businesses/b1/stores/s1';
 
 /// Lets a test decide what the server does with a commit.
@@ -213,6 +215,7 @@ Future<Harness> pumpApp(
   bool signedIn = true,
   Future<void> Function(FirebaseFirestore db)? beforeStart,
   FirebaseAuth? auth,
+  String version = testVersion,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
@@ -239,7 +242,9 @@ Future<Harness> pumpApp(
   addTearDown(session.dispose);
   addTearDown(sync.dispose);
 
-  await tester.pumpWidget(KiranaApp(session: session, sync: sync));
+  await tester.pumpWidget(
+    KiranaApp(session: session, sync: sync, version: AppVersion(version)),
+  );
   await settle(tester);
   return Harness(db, session, sync, tester);
 }

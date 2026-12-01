@@ -17,6 +17,10 @@ const makeUser = async (email, displayName) =>
 
 const owner = await makeUser('owner@demo.test', 'Lakshmi');
 const cashier = await makeUser('cashier@demo.test', 'Suresh');
+// The app owner, for the hidden console (docs/ADMIN.md). Has a small shop of
+// their own, because the console opens from Shop's settings.
+const admin = await makeUser('admin@demo.test', 'Chandra');
+await auth.setCustomUserClaims(admin, { admin: true });
 
 const b = db.doc('businesses/demo');
 await b.set({ name: 'Sri Lakshmi Stores', ownerUid: owner });
@@ -92,5 +96,33 @@ await store.collection('suppliers').doc('wholesale').set({
   name: 'Balaji Wholesale', phone: '9876543220', address: 'Begum Bazaar', gstin: '', balancePaise: 1250000, archived: false,
 });
 
-console.log('Seeded. Sign in as owner@demo.test or cashier@demo.test; password is in this file.');
+const mine = db.doc('businesses/console');
+await mine.set({ name: 'Test Counter', ownerUid: admin, createdAt: Timestamp.now() });
+await mine.collection('members').doc(admin).set({
+  name: 'Chandra', email: 'admin@demo.test', role: 'owner', storeIds: [], active: true,
+});
+await mine.collection('stores').doc('main').set({
+  name: 'Test Counter', address: '', phone: '', gstin: '', upiId: '', receiptFooter: '',
+});
+await db.doc(`users/${admin}`).set({ businessId: 'console' });
+
+// What the console shows: usage, a shop waiting to be erased, feedback, a notice.
+const daysAgo = (n) => Timestamp.fromMillis(Date.now() - n * 86400000);
+await b.update({ createdAt: daysAgo(40) });
+await db.doc(`usage/${owner}`).set({ lastSeen: daysAgo(0), v: '1.2.0+4', os: 'android', lang: 'te' });
+await db.doc(`usage/${cashier}`).set({ lastSeen: daysAgo(9), v: '1.1.0+3', os: 'web', lang: 'en' });
+await db.doc('businesses/closing').set({
+  name: 'Old Bazaar Stores', ownerUid: 'deleted-owner', createdAt: daysAgo(90),
+  deletionRequestedAt: daysAgo(26), deletionRequestedBy: 'deleted-owner',
+});
+await db.collection('feedback').add({
+  uid: owner, at: daysAgo(1), kind: 'idea', text: 'పాత బిల్లులు వెతకడానికి తేదీ ఫిల్టర్ కావాలి.',
+  lang: 'te', v: '1.2.0+4', os: 'android', done: false,
+});
+await db.collection('feedback').add({
+  uid: cashier, at: daysAgo(3), kind: 'problem', text: 'Receipt share is slow on my phone.',
+  lang: 'en', v: '1.1.0+3', os: 'web', done: false,
+});
+
+console.log('Seeded. Sign in as owner@demo.test, cashier@demo.test or admin@demo.test (the console); password is in this file.');
 process.exit(0);

@@ -106,7 +106,8 @@ class SessionController extends ChangeNotifier {
   /// records itself. An owner's business is flagged with
   /// `deletionRequestedAt` instead, and the developer erases it (see
   /// docs/ACCOUNT_DELETION.md). A staff member's entries stay in the owner's
-  /// books. Needs the internet: re-authentication fails fast without it.
+  /// books. The account's usage record and feedback are deleted with it.
+  /// Needs the internet: re-authentication fails fast without it.
   Future<void> deleteAccount(String password) async {
     final current = auth.currentUser;
     if (current == null) throw StateError('Not signed in');
@@ -126,10 +127,26 @@ class SessionController extends ChangeNotifier {
         'deletionRequestedBy': current.uid,
       });
     }
+    await _deleteOwnTraces(current.uid);
     await db.doc('users/${current.uid}').delete();
     await current.delete();
     // Real Firebase signs out on delete; this keeps every auth backend in step.
     await auth.signOut();
+  }
+
+  /// Usage and feedback are about the account, not the shop, so they go with
+  /// it. Never blocks the deletion: rules that predate them deny the request.
+  Future<void> _deleteOwnTraces(String uid) async {
+    try {
+      final batch = db.batch()..delete(db.doc('usage/$uid'));
+      final sent = await db.collection('feedback').where('uid', isEqualTo: uid).get();
+      for (final doc in sent.docs) {
+        batch.delete(doc.reference);
+      }
+      await batch.commit();
+    } catch (e) {
+      debugPrint('Usage and feedback were not removed: $e');
+    }
   }
 
   /// Bill number unique across offline devices: day, device tag, sequence.

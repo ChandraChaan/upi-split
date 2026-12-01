@@ -66,6 +66,38 @@ void main() {
     expect(h.session.stage, SessionStage.signedOut);
   });
 
+  testWidgets('usage and feedback go with the account, other people\'s stay', (
+    t,
+  ) async {
+    Map<String, Object?> feedback(String uid) => {
+      'uid': uid,
+      'at': DateTime(2026, 12, 1),
+      'kind': 'idea',
+      'text': 'A date filter for old bills',
+      'done': false,
+    };
+    final h = await pumpApp(
+      t,
+      role: MemberRole.cashier,
+      beforeStart: (db) async {
+        await db.doc('feedback/mine').set(feedback('u1'));
+        await db.doc('feedback/mine2').set(feedback('u1'));
+        await db.doc('feedback/theirs').set(feedback('u2'));
+        await db.doc('usage/u2').set({'v': '1.1.0+3'});
+      },
+    );
+    // Opening Shop reported this account's use.
+    expect((await h.db.doc('usage/u1').get()).exists, isTrue);
+
+    await deleteWithPassword(t, h);
+
+    expect((await h.db.doc('usage/u1').get()).exists, isFalse);
+    final left = (await h.db.collection('feedback').get()).docs;
+    expect([for (final d in left) d.id], ['theirs']);
+    expect((await h.db.doc('usage/u2').get()).exists, isTrue);
+    expect(h.session.stage, SessionStage.signedOut);
+  });
+
   testWidgets('a wrong password deletes nothing and says why', (t) async {
     final h = await pumpApp(
       t,
@@ -79,6 +111,7 @@ void main() {
     final business = (await h.db.doc(businessPath).get()).data()!;
     expect(business.containsKey('deletionRequestedAt'), isFalse);
     expect((await h.db.doc('users/u1').get()).exists, isTrue);
+    expect((await h.db.doc('usage/u1').get()).exists, isTrue);
     expect(h.session.stage, SessionStage.ready);
   });
 
