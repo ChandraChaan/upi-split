@@ -606,7 +606,9 @@ class _ShopTile extends StatelessWidget {
         subtitle: Text(
           [
             people,
-            'opened ${seenAgo(row.lastSeen, now)}',
+            row.lastSeen == null
+                ? 'not opened yet'
+                : 'opened ${seenAgo(row.lastSeen, now)}',
             if (row.versions.isNotEmpty) row.versions.first,
           ].join(' · '),
         ),

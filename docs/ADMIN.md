@@ -60,6 +60,10 @@ the app deletes the account's `usage` document and its feedback. Code:
 `lib/kirana/usage.dart`, `lib/kirana/screens/feedback_screen.dart`,
 `SessionController.deleteAccount`.
 
+The version is the build's own: the Android app reports UPI Split's
+(`pubspec.yaml`), and the Shop web app reports its own
+(`apps/shop_web/pubspec.yaml`, with `os` `web`), so the two never mix.
+
 Reading `config/notice` sends nothing about the user.
 
 ## Left out, and why
@@ -136,6 +140,14 @@ Sign in to Shop as `admin@demo.test` (the password is in
 `firebase_tests/seed.mjs`). The seed gives that account the admin claim, a
 shop of its own, another shop with usage, one waiting to be erased, and two
 pieces of feedback. `owner@demo.test` shows what a non-admin sees.
+
+## How it was checked
+
+Besides the tests below, the Shop web app was built with `USE_EMULATOR=true`
+and driven by hand against the Auth and Firestore emulators with the seed
+above: the seven taps, the gate, all four tabs, publishing a notice and seeing
+it above Shop's tabs, and sending feedback. The usage record, the feedback and
+the notice all passed the real rules. It has not been run on an Android phone.
 
 ## Tests
 

@@ -49,7 +49,14 @@ if (list) {
   process.exit(0);
 }
 
-const user = uid ? await auth.getUser(uid) : await auth.getUserByEmail(email);
+let user;
+try {
+  user = uid ? await auth.getUser(uid) : await auth.getUserByEmail(email);
+} catch (e) {
+  if (e.code !== 'auth/user-not-found') throw e;
+  console.error(`No account for ${uid ?? email} on ${PROJECT}. Sign up in Shop with that email first.`);
+  process.exit(1);
+}
 const claims = { ...(user.customClaims ?? {}) };
 if (revoke) delete claims.admin;
 else claims.admin = true;
