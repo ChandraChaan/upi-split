@@ -2,6 +2,11 @@ rules_version = '2';
 
 // No Cloud Functions back this app, so these rules are the only server-side
 // protection. Ledgers are append-only; corrections are new reversing entries.
+//
+// The owner console (docs/ADMIN.md) reads across shops only through isAdmin():
+// the `admin` custom claim, or an admins/{uid} record that no app can write.
+// It reaches users, usage, feedback, config and the top-level business
+// document, and nothing below a business: no stores, customers, bills or khata.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -24,9 +29,83 @@ service cloud.firestore {
       return request.resource.data.diff(resource.data).affectedKeys();
     }
     function authored() { return request.resource.data.byUid == uid(); }
+    function isAdmin() {
+      return signedIn() && (
+        request.auth.token.get('admin', false) == true
+        || exists(/databases/$(database)/documents/admins/$(uid()))
+      );
+    }
+    function shortString(v, max) { return v is string && v.size() <= max; }
+
+    // Who is an admin. Created only in the Firebase console or with the Admin
+    // SDK (tools/admin/set-admin-claim.mjs).
+    match /admins/{userId} {
+      allow get: if signedIn() && userId == uid();
+      allow list, write: if false;
+    }
 
     match /users/{userId} {
       allow read, write: if signedIn() && userId == uid();
+      // Holds only businessId. The console counts users and users per shop.
+      allow read: if isAdmin();
+    }
+
+    // When an account last opened Shop, and on which version. One document
+    // per account, written by that account at most once a day.
+    match /usage/{userId} {
+      allow get, delete: if signedIn() && userId == uid();
+      allow create, update: if signedIn() && userId == uid()
+        && request.resource.data.keys().hasOnly(['lastSeen', 'v', 'os', 'lang'])
+        && request.resource.data.lastSeen == request.time
+        && shortString(request.resource.data.v, 24)
+        && request.resource.data.os in ['android', 'ios', 'web', 'other']
+        && request.resource.data.lang in ['en', 'te'];
+      allow read: if isAdmin();
+    }
+
+    // Feedback typed in Shop's settings. The sender can read and delete their
+    // own (account deletion removes it); only an admin can triage it.
+    match /feedback/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['uid', 'at', 'kind', 'text', 'lang', 'v', 'os', 'done'])
+        && request.resource.data.uid == uid()
+        && request.resource.data.at == request.time
+        && request.resource.data.kind in ['idea', 'problem', 'praise']
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 2000
+        && request.resource.data.lang in ['en', 'te']
+        && shortString(request.resource.data.v, 24)
+        && request.resource.data.os in ['android', 'ios', 'web', 'other']
+        && request.resource.data.done == false;
+      allow read, delete: if isAdmin() || (signedIn() && resource.data.uid == uid());
+      allow update: if isAdmin()
+        && changed().hasOnly(['done', 'status', 'note'])
+        && request.resource.data.done is bool
+        && request.resource.data.get('status', 'new') in ['new', 'replied', 'fixed']
+        && shortString(request.resource.data.get('note', ''), 500);
+    }
+
+    // config/notice is the one message the console can show to everyone in
+    // Shop. Any signed-in account reads it; only an admin writes it.
+    match /config/{docId} {
+      allow get: if signedIn();
+      allow list, delete: if isAdmin();
+      allow create, update: if isAdmin() && docId == 'notice'
+        && request.resource.data.keys().hasOnly(
+             ['id', 'active', 'en', 'te', 'link', 'at', 'by'])
+        && shortString(request.resource.data.id, 40)
+        && request.resource.data.active is bool
+        && request.resource.data.en is string
+        && request.resource.data.en.size() > 0
+        && request.resource.data.en.size() <= 280
+        && shortString(request.resource.data.te, 280)
+        && shortString(request.resource.data.link, 300)
+        && (request.resource.data.link == ''
+            || request.resource.data.link.matches('https://.+'))
+        && request.resource.data.at == request.time
+        && request.resource.data.by == uid();
     }
 
     match /invites/{code} {
@@ -48,6 +127,9 @@ service cloud.firestore {
 
     match /businesses/{bid} {
       allow read: if isMember(bid);
+      // Name, owner id, created date and the deletion request, for the
+      // console's shop list and erase queue. Nothing nested is readable.
+      allow read: if isAdmin();
       allow create: if signedIn() && request.resource.data.ownerUid == uid();
       allow update: if isOwner(bid) && !changed().hasAny(['ownerUid']);
 

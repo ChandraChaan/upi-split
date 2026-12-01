@@ -333,3 +333,159 @@ describe('account deletion', () => {
     await assertFails(deleteDoc(doc(db('cash'), 'users/owner')));
   });
 });
+
+describe('owner console', () => {
+  // The claim comes from tools/admin/set-admin-claim.mjs; the record is the
+  // console-made alternative. Either one is enough.
+  const boss = () => env.authenticatedContext('boss', { admin: true }).firestore();
+  const listed = () => db('listed');
+  const usage = (extra = {}) => ({ lastSeen: serverTimestamp(), v: '1.2.0+4', os: 'android', lang: 'te', ...extra });
+  const feedback = (uid, extra = {}) => ({
+    uid, at: serverTimestamp(), kind: 'idea', text: 'Add a barcode camera', lang: 'en',
+    v: '1.2.0+4', os: 'android', done: false, ...extra,
+  });
+  const notice = (by, extra = {}) => ({
+    id: 'n1', active: true, en: 'Update for faster billing', te: '', link: '', at: serverTimestamp(), by, ...extra,
+  });
+
+  beforeEach(() => env.withSecurityRulesDisabled(async (ctx) => {
+    const d = ctx.firestore();
+    await setDoc(doc(d, 'admins/listed'), { since: 'test' });
+    await setDoc(doc(d, 'users/owner'), { businessId: 'b1' });
+    await setDoc(doc(d, 'users/cash'), { businessId: 'b1' });
+    await setDoc(doc(d, 'usage/owner'), { lastSeen: Timestamp.now(), v: '1.2.0+4', os: 'android', lang: 'te' });
+    await setDoc(doc(d, 'feedback/f1'), { ...feedback('cash'), at: Timestamp.now() });
+    await setDoc(doc(d, 'feedback/f2'), { ...feedback('owner'), at: Timestamp.now() });
+    await setDoc(doc(d, 'config/notice'), { ...notice('boss'), at: Timestamp.now() });
+  }));
+
+  describe('who is an admin', () => {
+    test('nobody can make themselves an admin', () =>
+      assertFails(setDoc(doc(db('cash'), 'admins/cash'), { yes: true })));
+    test('an admin cannot add another admin', () =>
+      assertFails(setDoc(doc(boss(), 'admins/friend'), { yes: true })));
+    test('an admin record cannot be removed from the app', () =>
+      assertFails(deleteDoc(doc(listed(), 'admins/listed'))));
+    test('an account can look up its own admin record', () =>
+      assertSucceeds(getDoc(doc(listed(), 'admins/listed'))));
+    test('admin records cannot be listed or read by others', async () => {
+      await assertFails(getDocs(collection(boss(), 'admins')));
+      await assertFails(getDoc(doc(db('cash'), 'admins/listed')));
+    });
+    test('a claim that is not exactly true grants nothing', () =>
+      assertFails(getDocs(collection(
+        env.authenticatedContext('fake', { admin: 'yes' }).firestore(), 'usage'))));
+  });
+
+  describe('what an admin can read', () => {
+    for (const [name, admin] of [['claim', boss], ['record', listed]]) {
+      test(`by ${name}: users, usage, feedback and businesses`, async () => {
+        await assertSucceeds(getDocs(collection(admin(), 'users')));
+        await assertSucceeds(getDocs(collection(admin(), 'usage')));
+        await assertSucceeds(getDocs(collection(admin(), 'feedback')));
+        await assertSucceeds(getDocs(collection(admin(), 'businesses')));
+      });
+    }
+    test('an owner cannot list users, usage, feedback or other businesses', async () => {
+      await assertFails(getDocs(collection(db('owner'), 'users')));
+      await assertFails(getDocs(collection(db('owner'), 'usage')));
+      await assertFails(getDocs(collection(db('owner'), 'feedback')));
+      await assertFails(getDocs(collection(db('owner'), 'businesses')));
+    });
+    test('an admin reads nothing inside a business', async () => {
+      await assertFails(getDoc(doc(boss(), S)));
+      await assertFails(getDocs(collection(boss(), 'businesses/b1/stores')));
+      await assertFails(getDocs(collection(boss(), 'businesses/b1/members')));
+      await assertFails(getDoc(doc(boss(), `${S}/customers/c1`)));
+      await assertFails(getDoc(doc(boss(), `${S}/bills/b1`)));
+      await assertFails(getDoc(doc(boss(), `${S}/khata/k1`)));
+      await assertFails(getDoc(doc(boss(), `${S}/suppliers/su1`)));
+      await assertFails(getDocs(collection(boss(), 'invites')));
+    });
+    test('an admin changes nothing in a business or a user profile', async () => {
+      await assertFails(updateDoc(doc(boss(), 'businesses/b1'), { name: 'Mine now' }));
+      await assertFails(deleteDoc(doc(boss(), 'businesses/b1')));
+      await assertFails(setDoc(doc(boss(), 'users/owner'), { businessId: 'b2' }));
+      await assertFails(deleteDoc(doc(boss(), 'usage/owner')));
+    });
+  });
+
+  describe('usage', () => {
+    test('an account reports its own usage', () =>
+      assertSucceeds(setDoc(doc(db('cash'), 'usage/cash'), usage())));
+    test('an account cannot report for someone else', () =>
+      assertFails(setDoc(doc(db('cash'), 'usage/owner'), usage())));
+    test('usage carries nothing beyond the four fields', () =>
+      assertFails(setDoc(doc(db('cash'), 'usage/cash'), usage({ phone: '9876543210' }))));
+    test('the time is the server\'s, not the phone\'s', () =>
+      assertFails(setDoc(doc(db('cash'), 'usage/cash'), usage({ lastSeen: past() }))));
+    test('platform and language are from a fixed list', async () => {
+      await assertFails(setDoc(doc(db('cash'), 'usage/cash'), usage({ os: 'Pixel 9' })));
+      await assertFails(setDoc(doc(db('cash'), 'usage/cash'), usage({ lang: 'hi' })));
+    });
+    test('an account can read and delete its own usage, not another\'s', async () => {
+      await assertSucceeds(getDoc(doc(db('owner'), 'usage/owner')));
+      await assertFails(getDoc(doc(db('cash'), 'usage/owner')));
+      await assertFails(deleteDoc(doc(db('cash'), 'usage/owner')));
+      await assertSucceeds(deleteDoc(doc(db('owner'), 'usage/owner')));
+    });
+  });
+
+  describe('feedback', () => {
+    test('a signed-in account sends feedback', () =>
+      assertSucceeds(setDoc(doc(db('cash'), 'feedback/x'), feedback('cash'))));
+    test('feedback cannot be sent signed out or in another name', async () => {
+      await assertFails(setDoc(doc(db(null), 'feedback/x'), feedback('cash')));
+      await assertFails(setDoc(doc(db('cash'), 'feedback/x'), feedback('owner')));
+    });
+    test('feedback is limited in size and shape', async () => {
+      await assertFails(setDoc(doc(db('cash'), 'feedback/x'), feedback('cash', { text: '' })));
+      await assertFails(setDoc(doc(db('cash'), 'feedback/x'), feedback('cash', { text: 'x'.repeat(2001) })));
+      await assertFails(setDoc(doc(db('cash'), 'feedback/x'), feedback('cash', { kind: 'spam' })));
+      await assertFails(setDoc(doc(db('cash'), 'feedback/x'), feedback('cash', { done: true })));
+      await assertFails(setDoc(doc(db('cash'), 'feedback/x'), feedback('cash', { note: 'fixed, trust me' })));
+    });
+    test('a sender reads and deletes only their own feedback', async () => {
+      await assertSucceeds(getDocs(query(collection(db('cash'), 'feedback'), where('uid', '==', 'cash'))));
+      await assertFails(getDoc(doc(db('cash'), 'feedback/f2')));
+      await assertFails(deleteDoc(doc(db('cash'), 'feedback/f2')));
+      await assertSucceeds(deleteDoc(doc(db('cash'), 'feedback/f1')));
+    });
+    test('a sender cannot edit feedback after sending', () =>
+      assertFails(updateDoc(doc(db('cash'), 'feedback/f1'), { text: 'changed' })));
+    test('an admin triages: status, done and a note', () =>
+      assertSucceeds(updateDoc(doc(boss(), 'feedback/f1'), { status: 'replied', done: true, note: 'Mailed' })));
+    test('an admin cannot rewrite what was said', async () => {
+      await assertFails(updateDoc(doc(boss(), 'feedback/f1'), { text: 'I love it' }));
+      await assertFails(updateDoc(doc(boss(), 'feedback/f1'), { status: 'ignored' }));
+    });
+    test('an admin can delete feedback', () =>
+      assertSucceeds(deleteDoc(doc(boss(), 'feedback/f1'))));
+  });
+
+  describe('notice', () => {
+    test('any signed-in account reads the notice', () =>
+      assertSucceeds(getDoc(doc(db('cash'), 'config/notice'))));
+    test('signed out, the notice is unreadable', () =>
+      assertFails(getDoc(doc(db(null), 'config/notice'))));
+    test('an admin publishes a notice', async () => {
+      await assertSucceeds(setDoc(doc(boss(), 'config/notice'), notice('boss', { link: 'https://play.google.com/store/apps/details?id=dev.chandra.upi_split' })));
+      await assertSucceeds(setDoc(doc(listed(), 'config/notice'), notice('listed', { active: false })));
+    });
+    test('a shop owner cannot publish or take down a notice', async () => {
+      await assertFails(setDoc(doc(db('owner'), 'config/notice'), notice('owner')));
+      await assertFails(updateDoc(doc(db('owner'), 'config/notice'), { active: false }));
+      await assertFails(deleteDoc(doc(db('owner'), 'config/notice')));
+    });
+    test('a notice is short, signed, and links only to https', async () => {
+      await assertFails(setDoc(doc(boss(), 'config/notice'), notice('boss', { en: '' })));
+      await assertFails(setDoc(doc(boss(), 'config/notice'), notice('boss', { en: 'x'.repeat(281) })));
+      await assertFails(setDoc(doc(boss(), 'config/notice'), notice('someone-else')));
+      await assertFails(setDoc(doc(boss(), 'config/notice'), notice('boss', { link: 'http://example.com' })));
+      await assertFails(setDoc(doc(boss(), 'config/notice'), notice('boss', { link: 'upi://pay?pa=x@y' })));
+      await assertFails(setDoc(doc(boss(), 'config/notice'), notice('boss', { minBuild: 99 })));
+    });
+    test('config holds only the notice', () =>
+      assertFails(setDoc(doc(boss(), 'config/other'), notice('boss'))));
+  });
+});

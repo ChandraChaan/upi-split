@@ -263,6 +263,19 @@ const Map<String, String> mobileEn = {
   'delete_account_password': 'Enter your password to confirm',
   'delete_account_confirm': 'Delete your account permanently?',
   'account_deleted': 'Your account has been deleted.',
+  'send_feedback': 'Send feedback',
+  'feedback_intro':
+      'Tell us what would make Shop better for your shop, or what went wrong.',
+  'feedback_kind_idea': 'Idea',
+  'feedback_kind_problem': 'Problem',
+  'feedback_kind_praise': 'Thanks',
+  'feedback_text': 'Your message',
+  'feedback_privacy':
+      "It is sent with your account, app version and language, so we can follow it up. Please do not write customers' details.",
+  'feedback_send': 'Send',
+  'feedback_sent': 'Thank you. Your feedback has been sent.',
+  'notice_open': 'Open',
+  'notice_dismiss': 'Dismiss',
 
   // Shown in the "server rejected a change" message
   'op_save_customer': 'customer details',
@@ -282,6 +295,7 @@ const Map<String, String> mobileEn = {
   'op_supplier_purchase': 'supplier purchase',
   'op_supplier_payment': 'supplier payment',
   'op_update_store': 'store details',
+  'op_send_feedback': 'feedback',
 
   // Sell keypad
   'sell': 'Sell',
@@ -603,6 +617,19 @@ const Map<String, String> mobileTe = {
   'delete_account_password': 'నిర్ధారించడానికి మీ పాస్‌వర్డ్ ఇవ్వండి',
   'delete_account_confirm': 'మీ అకౌంట్‌ను శాశ్వతంగా తొలగించాలా?',
   'account_deleted': 'మీ అకౌంట్ తొలగించబడింది.',
+  'send_feedback': 'మీ అభిప్రాయం పంపండి',
+  'feedback_intro':
+      'Shop మీ దుకాణానికి ఇంకా బాగా ఉపయోగపడాలంటే ఏం కావాలో, లేదా ఏ ఇబ్బంది వచ్చిందో చెప్పండి.',
+  'feedback_kind_idea': 'సలహా',
+  'feedback_kind_problem': 'సమస్య',
+  'feedback_kind_praise': 'మెచ్చుకోలు',
+  'feedback_text': 'మీ సందేశం',
+  'feedback_privacy':
+      'మేము స్పందించడానికి వీలుగా మీ అకౌంట్, యాప్ వెర్షన్, భాష వివరాలతో ఇది పంపబడుతుంది. కస్టమర్ల వివరాలు రాయకండి.',
+  'feedback_send': 'పంపండి',
+  'feedback_sent': 'ధన్యవాదాలు. మీ అభిప్రాయం పంపబడింది.',
+  'notice_open': 'తెరవండి',
+  'notice_dismiss': 'సరే',
 
   // Shown in the "server rejected a change" message
   'op_save_customer': 'కస్టమర్ వివరాలు',
@@ -622,6 +649,7 @@ const Map<String, String> mobileTe = {
   'op_supplier_purchase': 'సరఫరాదారు కొనుగోలు',
   'op_supplier_payment': 'సరఫరాదారు చెల్లింపు',
   'op_update_store': 'దుకాణం వివరాలు',
+  'op_send_feedback': 'అభిప్రాయం',
 
   // Sell keypad
   'sell': 'అమ్మకం',

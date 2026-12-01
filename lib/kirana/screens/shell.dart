@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:kirana_core/kirana_core.dart';
+import 'package:provider/provider.dart';
 
+import '../notice.dart';
 import 'home_screen.dart';
 import 'khata_screen.dart';
 import 'more_screen.dart';
@@ -43,12 +45,31 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final tr = context.tr;
+    final notice = context.watch<NoticeWatcher>().current;
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
+      // The same shape with or without a notice, so the tabs keep their state
+      // (a half-typed sale) when one arrives or is dismissed.
+      body: Column(
         children: [
-          for (var i = 0; i < 4; i++)
-            _visited.contains(i) ? _tab(i) : const SizedBox.shrink(),
+          if (notice != null)
+            NoticeBanner(notice: notice)
+          else
+            const SizedBox.shrink(),
+          Expanded(
+            // The banner already sits below the status bar, so the tabs' app
+            // bars must not leave room for it again.
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: notice != null,
+              child: IndexedStack(
+                index: _index,
+                children: [
+                  for (var i = 0; i < 4; i++)
+                    _visited.contains(i) ? _tab(i) : const SizedBox.shrink(),
+                ],
+              ),
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: NavigationBar(

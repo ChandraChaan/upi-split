@@ -10,6 +10,9 @@ Without Cloud Functions, `firestore.rules` is the only server-side check.
 - Bills must add up: total equals subtotal less discount, and payments equal total.
 - Cashiers cannot change prices, credit limits or staff, or void anything.
 - Invites are single use, expire after 7 days, and cannot be upgraded by the joiner.
+- The developer's owner console ([ADMIN.md](ADMIN.md)) is let in by an `admin`
+  claim or an `admins/{uid}` record that no app can write. It reads shop names,
+  usage and feedback, and nothing inside a shop.
 
 ## Known limits of a client-only design
 

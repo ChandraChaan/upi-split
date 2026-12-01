@@ -96,5 +96,6 @@ String operationLabel(Tr tr, String label) => switch (label) {
   'recordSupplierPurchase' => tr('op_supplier_purchase'),
   'recordSupplierPayment' => tr('op_supplier_payment'),
   'updateStore' => tr('op_update_store'),
+  'sendFeedback' => tr('op_send_feedback'),
   _ => label,
 };

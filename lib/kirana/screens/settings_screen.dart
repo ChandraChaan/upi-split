@@ -4,9 +4,12 @@ import 'package:kirana_core/kirana_core.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../app_version.dart';
+import '../owner/owner_console.dart';
 import '../util/labels.dart';
 import '../widgets/common.dart';
 import 'auth_screen.dart';
+import 'feedback_screen.dart';
 
 const privacyPolicyUrl =
     'https://chandrachaan.github.io/app-policies/upi-split/privacy.html';
@@ -124,6 +127,12 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           TextButton.icon(
+            key: const Key('send_feedback'),
+            icon: const Icon(Icons.rate_review_outlined),
+            label: Text(tr('send_feedback')),
+            onPressed: () => push(context, const FeedbackScreen()),
+          ),
+          TextButton.icon(
             key: const Key('privacy_policy'),
             icon: const Icon(Icons.privacy_tip_outlined),
             label: Text(tr('privacy_policy')),
@@ -136,7 +145,58 @@ class SettingsScreen extends StatelessWidget {
             label: Text(tr('delete_account')),
             onPressed: () => push(context, const DeleteAccountScreen()),
           ),
+          const SizedBox(height: 8),
+          const _VersionLine(),
         ],
+      ),
+    );
+  }
+}
+
+/// The installed version. Seven quick taps open the owner console, which
+/// only lets in an account the security rules treat as an admin, so hiding it
+/// here is tidiness, not protection (docs/ADMIN.md).
+class _VersionLine extends StatefulWidget {
+  const _VersionLine();
+
+  @override
+  State<_VersionLine> createState() => _VersionLineState();
+}
+
+class _VersionLineState extends State<_VersionLine> {
+  static const _tapsNeeded = 7;
+  static const _window = Duration(seconds: 3);
+
+  int _taps = 0;
+  DateTime? _lastTap;
+
+  void _tap() {
+    final now = DateTime.now();
+    final last = _lastTap;
+    _taps = last != null && now.difference(last) > _window ? 1 : _taps + 1;
+    _lastTap = now;
+    if (_taps < _tapsNeeded) return;
+    _taps = 0;
+    push(context, const OwnerConsoleScreen());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final version = context.read<AppVersion>().label;
+    final theme = Theme.of(context);
+    return GestureDetector(
+      key: const Key('app_version'),
+      behavior: HitTestBehavior.opaque,
+      onTap: _tap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          version.isEmpty ? 'UPI Split' : 'UPI Split $version',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ),
     );
   }

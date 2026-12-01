@@ -5,11 +5,14 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:kirana_core/kirana_core.dart';
 import 'package:provider/provider.dart';
 
+import 'app_version.dart';
+import 'notice.dart';
 import 'screens/auth_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/shell.dart';
 import 'screens/status_screens.dart';
 import 'shop_exit.dart';
+import 'usage.dart';
 import 'util/labels.dart';
 
 class KiranaApp extends StatefulWidget {
@@ -18,10 +21,12 @@ class KiranaApp extends StatefulWidget {
     required this.session,
     required this.sync,
     this.onExit,
+    this.version = const AppVersion(''),
   });
 
   final SessionController session;
   final SyncMonitor sync;
+  final AppVersion version;
 
   /// Returns to UPI Split. Android back on the shop's first screen calls it.
   final VoidCallback? onExit;
@@ -34,6 +39,7 @@ class _KiranaAppState extends State<KiranaApp> {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _navigator = GlobalKey<NavigatorState>();
   StreamSubscription<WriteFailure>? _failures;
+  late final _notice = NoticeWatcher(widget.session);
   late SessionStage _stage;
 
   @override
@@ -42,6 +48,8 @@ class _KiranaAppState extends State<KiranaApp> {
     _stage = widget.session.stage;
     _failures = widget.sync.failures.listen(_onWriteRejected);
     widget.session.addListener(_onSessionChanged);
+    // The session is already ready when the user comes back from UPI Split.
+    _onSessionReady();
   }
 
   /// A server rejection arrives long after the screen moved on, so it is
@@ -65,11 +73,31 @@ class _KiranaAppState extends State<KiranaApp> {
       _navigator.currentState?.popUntil((route) => route.isFirst);
     }
     _stage = next;
+    _onSessionReady();
+  }
+
+  /// What Shop does for the owner console once someone is signed in and
+  /// working: report today's use, and show the published notice.
+  void _onSessionReady() {
+    final session = widget.session;
+    _notice.sync();
+    final user = session.user;
+    if (session.stage != SessionStage.ready || user == null) return;
+    unawaited(
+      reportUsage(
+        db: session.db,
+        prefs: session.prefs,
+        uid: user.uid,
+        version: widget.version.value,
+        language: session.language,
+      ),
+    );
   }
 
   @override
   void dispose() {
     _failures?.cancel();
+    _notice.dispose();
     widget.session.removeListener(_onSessionChanged);
     super.dispose();
   }
@@ -81,6 +109,8 @@ class _KiranaAppState extends State<KiranaApp> {
       providers: [
         ChangeNotifierProvider<SessionController>.value(value: widget.session),
         ChangeNotifierProvider<SyncMonitor>.value(value: widget.sync),
+        ChangeNotifierProvider<NoticeWatcher>.value(value: _notice),
+        Provider<AppVersion>.value(value: widget.version),
         if (onExit != null) Provider<ShopExit>.value(value: ShopExit(onExit)),
       ],
       child: Selector<SessionController, String>(
